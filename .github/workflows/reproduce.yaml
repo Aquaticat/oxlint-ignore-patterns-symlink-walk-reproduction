@@ -1,0 +1,45 @@
+# Installs pinned oxlint 1.97.0 and its Linux x64 native binding after checking
+# both tarball checksums, verifies that CLI --ignore-pattern prunes /uses during
+# the walk, and asserts that config ignorePatterns does the same. The final step
+# is red exactly when the bug reproduces.
+
+name: Reproduce
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  symlink-walk:
+    name: Config ignorePatterns prunes symlinked folders during walk (oxlint 1.97.0)
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 24.0.0
+          package-manager-cache: false
+      - name: Install strace
+        run: |
+          sudo apt-get update
+          sudo apt-get install --yes --no-install-recommends strace
+      - name: Fetch oxlint 1.97.0 and verify checksums
+        run: |
+          npm pack oxlint@1.97.0 @oxlint/binding-linux-x64-gnu@1.97.0
+          sha256sum --check <<'SUMS'
+          dec997393e4c15f1040ae9e92d7e65cb8ec8343c583570dcd4a0545f09987a6a  oxlint-1.97.0.tgz
+          7734f10e993c7a92eb294e83ee1d2fec6bcdbcf3a76e11a6f07b0a20448cd17b  oxlint-binding-linux-x64-gnu-1.97.0.tgz
+          SUMS
+          npm install --no-save --no-package-lock ./oxlint-1.97.0.tgz ./oxlint-binding-linux-x64-gnu-1.97.0.tgz
+      - name: Control passes when --ignore-pattern prunes /uses
+        env:
+          OXLINT_BIN: ./node_modules/.bin/oxlint
+        run: node reproduce.ts --assert-control-only
+      - name: Config ignorePatterns prunes /uses without walking symlinked folders
+        env:
+          OXLINT_BIN: ./node_modules/.bin/oxlint
+        run: node reproduce.ts --assert-pruned
