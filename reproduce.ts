@@ -8,14 +8,18 @@ import {
   writeFileSync,
 } from 'node:fs';
 import { tmpdir, } from 'node:os';
-import { join, } from 'node:path';
+import {
+  join,
+  resolve,
+} from 'node:path';
 import {
   argv,
   env,
   exit,
 } from 'node:process';
 
-const oxlintBin = env.OXLINT_BIN ?? 'oxlint';
+const rawBin = env.OXLINT_BIN ?? 'oxlint';
+const oxlintBin = rawBin.includes('/') || rawBin.includes('\\') ? resolve(rawBin) : rawBin;
 const assertPruned = argv.includes('--assert-pruned');
 const assertControlOnly = argv.includes('--assert-control-only');
 
